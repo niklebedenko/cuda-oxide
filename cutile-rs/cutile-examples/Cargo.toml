@@ -1,0 +1,43 @@
+[package]
+name = "cutile-examples"
+description = "Various cuTile Rust usage examples."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+readme = "README.md"
+publish = false
+
+[features]
+# Enables the autotune example (cutile's experimental tuning API).
+experimental-tune = ["cutile/experimental-tune"]
+# Optional Candle CPU reference helpers. Off by default so the build avoids a
+# third-party CPU math stack: candle's `gemm-f16` needs the `fullfp16`
+# target feature on aarch64 and fails to assemble on the generic target
+# (DGX Spark). Enable the helpers there with `RUSTFLAGS="-C target-cpu=native"`.
+reference-cpu = ["dep:candle-core", "dep:candle-nn"]
+
+[[example]]
+name = "autotune"
+required-features = ["experimental-tune"]
+
+[dependencies]
+cutile-compiler = { workspace = true }
+cutile-ir = { workspace = true }
+cuda-bindings = { workspace = true }
+cuda-core = { workspace = true }
+cuda-async = { workspace = true }
+candle-core = { workspace = true, optional = true }
+candle-nn = { workspace = true, optional = true }
+
+[lints]
+workspace = true
+
+# Used by the example targets only.
+[dev-dependencies]
+cutile = { workspace = true }
+cutile-kernels = { workspace = true }
+tokio = { workspace = true }
+serde_json = { workspace = true }

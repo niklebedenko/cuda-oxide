@@ -1,116 +1,79 @@
 ---
 name: naming-guard
 
+# check-reserved-prefixes.sh searches only cuda-oxide/crates. The strings it
+# looks for are the SIMT link-symbol prefixes owned by reserved-oxide-symbols;
+# every other SIMT crate must use that crate's constants. cutile-rs and the
+# shared host crates (cuda-bindings, cuda-core, cuda-core-derive, cuda-async)
+# are outside that rule, so these paths omit them. Listing those directories
+# here would rerun the same search; covering them means adding them to
+# SEARCH_ROOTS in the script first.
 on:
+  # Self-hosted runners reject pull_request. copy-pr-bot mirrors trusted PRs
+  # to pull-request/<n>, and this workflow triggers on that push.
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    # No workflow-level paths: filter; the changes job below gates the jobs.
+    branches:
+      - main
+      - "pull-request/[0-9]+"
 
+# Each commit on main gets its own group, so it starts at once. Any other ref
+# still shares one group and cancels the older run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref_name }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref_name }}${{ github.ref_name == 'main' && format('-{0}', github.sha) || '' }}
+  cancel-in-progress: ${{ github.ref_name != 'main' }}
 
 permissions:
   contents: read
 
 jobs:
+  # Path gate. copy-pr-bot creates pull-request/<n> at an existing SHA, and
+  # GitHub often treats that push as having no path changes, so a workflow-level
+  # `paths:` filter would skip the whole run. This job diffs against main
+  # instead, as cutile-rs.yml does, and every job below runs when no file diff
+  # is detected. Other events (schedule, workflow_dispatch) skip the gate.
+  changes:
+    if: github.event_name == 'push'
+    runs-on: linux-amd64-cpu4
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      relevant: ${{ steps.changes.outputs.relevant }}
+      any_changed: ${{ steps.changes.outputs.any_changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad  # v3.0.4
+        id: changes
+        with:
+          filters: |
+            relevant:
+              - 'cuda-oxide/crates/**'
+              - 'cuda-oxide/scripts/check-reserved-prefixes.sh'
+              - '.github/workflows/naming-guard.yml'
+            # `*` covers a root file, `**` every nested path. Both false means
+            # no file diff was detected.
+            any_changed:
+              - '*'
+              - '**'
+
   reserved-symbols-guard:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.changes.outputs.relevant == 'true' || needs.changes.outputs.any_changed != 'true') }}
     name: reserved-oxide-symbols literal guard
-    runs-on: ubuntu-latest
+    runs-on: linux-amd64-cpu4
     timeout-minutes: 5
     steps:
       - name: Clone repository
         uses: actions/checkout@v4
 
-      # Reject any Rust source line (outside the canonical
-      # `reserved-oxide-symbols` crate) that hardcodes a reserved *symbol*
-      # prefix as a string literal. The single source of truth for these
-      # prefixes is `crates/reserved-oxide-symbols/`; everything else must
-      # route through that crate's constants, builders, and predicates.
-      #
-      # The alternation below covers all ten symbol constants that crate
-      # exports: `kernel` covers LEGACY_KERNEL_PREFIX and
-      # KERNEL_SCOPE_LOCAL; `device` covers LEGACY_DEVICE_PREFIX and
-      # DEVICE_EXTERN_PREFIX; `instantiate`, `const`, `artifact_anchor`
-      # and `ptx_merge_required` cover one each; and `codegen_v1` covers
-      # the modern KERNEL_PREFIX and DEVICE_PREFIX. The last one matters
-      # because the pattern is anchored to the opening quote: a hardcoded
-      # full modern prefix starts with `cuda_oxide_codegen_v1_`, so its
-      # embedded `cuda_oxide_kernel_` segment sits mid-string where the
-      # quote-anchored `kernel` family can never match it.
-      #
-      # It deliberately does NOT match bare `cuda_oxide_`. That word-space
-      # also holds things this crate does not own and must not police:
-      # pliron op-attribute keys (`cuda_oxide_asm_kind`,
-      # `cuda_oxide_debug_local_*`), rustc `--cfg` names
-      # (`cuda_oxide_internal_backend_identity`), dlopen probe symbols
-      # (`cuda_oxide_probe`), and unique temp-directory names. Those are
-      # legitimate local constants, not reserved link symbols.
-      #
-      # The pipeline is three-step:
-      #   1. a self-test proves the search still matches a known violation.
-      #   2. grep finds candidate lines containing `"cuda_oxide_*_`.
-      #   3. grep -v drops the canonical crate, then drops lines whose
-      #      content (after `file:lineno:`) starts with optional whitespace
-      #      then `//` — i.e. pure comment lines, which are free to mention
-      #      the legacy prefix forms in prose.
-      #
-      # This step used to search with ripgrep, which `ubuntu-latest` does
-      # not ship. `rg ... || true` turned the resulting "command not found"
-      # into an empty result set, so the guard reported OK on every commit
-      # without ever reading a file. `grep` is in the runner's base image,
-      # and the self-test plus the exit-status check below make a search
-      # that cannot run fail the job instead of passing it.
-      #
-      # We avoid PCRE2 negative-lookahead because some regex engines
-      # tickle catastrophic backtracking on `.*"…"` patterns over the
-      # full repo.
+      # The search, its canary self-test, and the reasoning behind the exact
+      # pattern all live in the script, so they can be run and mutation-tested
+      # locally instead of only inside this job. That reasoning is worth
+      # reading before changing the pattern: it records why bare
+      # `cuda_oxide_` is deliberately not matched, and why a search that
+      # cannot run has to fail rather than report an empty result.
       - name: Search for hardcoded reserved-prefix literals
-        run: |
-          set -euo pipefail
-
-          pattern='"cuda_oxide_(kernel|device|instantiate|const|artifact_anchor|ptx_merge_required|codegen_v1)_'
-
-          # Self-test. The failure mode this guard has to survive is
-          # "silently stops matching anything", so require it to prove it
-          # can still match before a clean result is believed.
-          canary="$(mktemp -d)"
-          trap 'rm -rf "${canary}"' EXIT
-          mkdir -p "${canary}/crates"
-          printf 'const CANARY: &str = %s;\n' \
-              '"cuda_oxide_kernel_246e25db_canary"' \
-              >"${canary}/crates/canary.rs"
-          if ! grep -rEn --include='*.rs' "${pattern}" "${canary}/crates" \
-              >/dev/null; then
-              echo "::error::reserved-prefix guard self-test failed: the search did not match a known violation"
-              exit 1
-          fi
-
-          # grep exits 0 with matches, 1 with none, and >=2 on error. Only 1
-          # means clean; anything higher must fail the job rather than be
-          # mistaken for an empty result.
-          set +e
-          matches="$(grep -rEn --include='*.rs' "${pattern}" crates \
-              --exclude-dir=target)"
-          status=$?
-          set -e
-          if [ "${status}" -gt 1 ]; then
-              echo "::error::reserved-prefix search failed (grep exit ${status})"
-              exit 1
-          fi
-
-          violations="$(printf '%s\n' "${matches}" \
-              | grep -v '^crates/reserved-oxide-symbols/' \
-              | grep -vE ':[0-9]+:[[:space:]]*//' \
-              || true)"
-          if [ -n "$violations" ]; then
-              echo "::error::Hardcoded cuda_oxide_* prefix literals found outside reserved-oxide-symbols:"
-              echo "$violations"
-              echo
-              echo "Use the constants, builders, and predicates from"
-              echo "crates/reserved-oxide-symbols/ instead. See its README"
-              echo "for the layered API."
-              exit 1
-          fi
-          echo "OK: no hardcoded reserved-prefix literals outside reserved-oxide-symbols."
+        run: bash cuda-oxide/scripts/check-reserved-prefixes.sh

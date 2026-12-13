@@ -1,2 +1,17 @@
-# Low-level CUDA FFI changes require review from the cuda-bindings maintainer.
-/crates/cuda-bindings/ @nihalpasham
+# Later matching patterns take precedence.
+# Names from the CUDA Rust unification proposal: Nihal is SIMT DRI,
+# Melih is Tile DRI, shared host crates are dual-reviewed, everything
+# else falls to the maintainer set.
+
+# Remaining git-root files (Cargo.toml, CI, docs, etc.).
+* @nihalpasham @binarybana @kkraus14 @elibol @rparolin @cryos @roivanov
+
+# Shared host crates: Tile DRI plus Keith / Rob / Nihal.
+/cuda-bindings/ @elibol @kkraus14 @rparolin @nihalpasham
+/cuda-core/ @elibol @kkraus14 @rparolin @nihalpasham
+/cuda-core-derive/ @elibol @kkraus14 @rparolin @nihalpasham
+/cuda-async/ @elibol @kkraus14 @rparolin @nihalpasham
+
+# Model trees.
+/cutile-rs/ @elibol
+/cuda-oxide/ @nihalpasham

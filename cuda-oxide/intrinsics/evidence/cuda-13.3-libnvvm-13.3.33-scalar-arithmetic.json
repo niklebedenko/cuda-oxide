@@ -1,0 +1,355 @@
+{
+  "schema": 6,
+  "backend_profile": "cuda-13.3-libnvvm-13.3.33-scalar-arithmetic",
+  "backend_kind": "lib_nvvm",
+  "llvm_revision": "not-applicable-libnvvm-ir-2.0",
+  "backend_version": "CUDA compilation tools, release 13.3, V13.3.33; libNVVM IR 2.0 debug 3.2",
+  "backend_sha256": "b6a5db233133fb0ed693f8cb8aeb1d405254ce0ab10364478985292ec98cfcf0",
+  "artifact_path": "/usr/local/cuda-13.3/nvvm/lib64/libnvvm.so.4.0.0",
+  "build_id_prefix": "2330c0",
+  "nvvm_ir_version": "2.0",
+  "debug_ir_version": "3.2",
+  "defaults": {
+    "target_triple": "nvptx64-nvidia-cuda",
+    "gpu_target": "compute_75",
+    "ptx_feature": "PTX ISA 7.0 minimum; CUDA 13.3 emits PTX 9.3",
+    "status": "validated",
+    "runtime_validation": "unexecuted"
+  },
+  "fixtures": [
+    {
+      "id": "scalar_arithmetic_compute75_ptx93",
+      "coverage_count": 44,
+      "stages": [
+        {
+          "targets": ["compute_75", "ptx93"],
+          "representation": "44 pure inline-PTX scalar arithmetic calls in one retained NVVM IR kernel",
+          "stage": "backend_codegen",
+          "mechanism": "inline_ptx",
+          "outcome": "succeeded",
+          "detail": "CUDA 13.3 libNVVM verified and compiled the 8,150-byte typed-pointer NVVM IR kernel with SHA-256 99eac077fe0327273bcaa59f653fe4855c49451908d61565f0153d09058b9abd for compute_75. Its 5,841-byte PTX 9.3 / sm_75 output (SHA-256 6cee940acad3508b994e35fea98f8f573fc0409f0f07370a04e56a149e412e9d) retains each of the 44 F32 and F64 scalar arithmetic instructions (mul, div, fma across rounding, ftz, and sat modes) exactly once with no extern calls, and -gen-lto emitted 5,260-byte LTOIR with SHA-256 98c7f5c40f3d9aab3f1a9a08e98cbe6f93c4e4ac7ebc45932145ed0b094ac53b. An @llvm.used entry keeps the kernel through LTO, as cuda-oxide's NVVM exporter emits it."
+        },
+        {
+          "targets": ["sm_75", "ptx93"],
+          "representation": "libNVVM-emitted PTX retaining all 44 scalar arithmetic forms",
+          "stage": "ptx_assembly",
+          "mechanism": "inline_ptx",
+          "outcome": "succeeded",
+          "artifact_kind": "cubin",
+          "detail": "CUDA 13.3 ptxas V13.3.33 (the CUDA 13.3.0 redistributable binary, whose SHA-256 matches tool_sha256) assembled the PTX with -arch=sm_75 into a 23,464-byte cubin with SHA-256 edc7257de929b43e1de1009dcb218553deb3969b3bb0bdf47aa4bd156b7bf9a5.",
+          "tool_path": "/usr/local/cuda-13.3/bin/ptxas",
+          "tool_version": "Cuda compilation tools, release 13.3, V13.3.33; build cuda_13.3.r13.3/compiler.37862127_0",
+          "tool_sha256": "7fdd01a4cf50e30746da98989c9272a907f491e6fd7fecfda14642e4375f88fb"
+        },
+        {
+          "targets": ["sm_75", "ptx93"],
+          "representation": "retained libNVVM LTOIR linked to an sm_75 cubin",
+          "stage": "device_link",
+          "mechanism": "inline_ptx",
+          "outcome": "succeeded",
+          "artifact_kind": "cubin",
+          "detail": "nvJitLink 13.3 linked the LTOIR with -arch=sm_75 -lto into a 23,464-byte cubin with SHA-256 f243882f5c312ea9f6507bb759833c52715cf2858d0d4578939326a23ffb845e that exports scalar_arithmetic_inline; with -ptx it emits PTX byte-identical to the direct libNVVM PTX. The CUDA 13.3.1 cuobjdump SASS of this cubin and the ptxas cubin is identical.",
+          "tool_path": "/usr/local/cuda-13.3/targets/x86_64-linux/lib/libnvJitLink.so.13.3.33",
+          "tool_version": "nvJitLinkVersion 13.3; CUDA 13.3 V13.3.33",
+          "tool_sha256": "3ba1e744347cd68617b862eccfd98b125482e882b7a6319f42abc9a768513db8"
+        }
+      ]
+    },
+    {
+      "id": "scalar_add_compute75_ptx93",
+      "coverage_count": 20,
+      "stages": [
+        {
+          "targets": ["compute_75", "ptx93"],
+          "representation": "20 pure inline-PTX scalar add calls in one retained NVVM IR kernel",
+          "stage": "backend_codegen",
+          "mechanism": "inline_ptx",
+          "outcome": "succeeded",
+          "detail": "CUDA 13.3 libNVVM verified and compiled the 4,161-byte typed-pointer NVVM IR kernel with SHA-256 37d4c272b1007365316ec87a61358ba8c8f4bcec7d0a036f6fb2664043215047 for compute_75. Its 3,036-byte PTX 9.3 / sm_75 output (SHA-256 05622fd8d1c16d89e591ac06730762a437676fb642f20dfd7da67a641f9c1c2c) retains each of the 20 F32 and F64 scalar add instructions across rounding, ftz, and sat modes exactly once with no extern calls, and -gen-lto emitted 3,272-byte LTOIR with SHA-256 55d51a4ff3eb0a08fed6488769cc3771250c068b9133190124e0716e53fdd468. An @llvm.used entry keeps the kernel through LTO, as cuda-oxide's NVVM exporter emits it."
+        },
+        {
+          "targets": ["sm_75", "ptx93"],
+          "representation": "libNVVM-emitted PTX retaining all 20 scalar add forms",
+          "stage": "ptx_assembly",
+          "mechanism": "inline_ptx",
+          "outcome": "succeeded",
+          "artifact_kind": "cubin",
+          "detail": "CUDA 13.3 ptxas V13.3.33 (the CUDA 13.3.0 redistributable binary, whose SHA-256 matches tool_sha256) assembled the PTX with -arch=sm_75 into a 3,880-byte cubin with SHA-256 8a2cc4373b5f2a467edf7c233ca024b112560d2d990db58d6b338230dcd1e569.",
+          "tool_path": "/usr/local/cuda-13.3/bin/ptxas",
+          "tool_version": "Cuda compilation tools, release 13.3, V13.3.33; build cuda_13.3.r13.3/compiler.37862127_0",
+          "tool_sha256": "7fdd01a4cf50e30746da98989c9272a907f491e6fd7fecfda14642e4375f88fb"
+        },
+        {
+          "targets": ["sm_75", "ptx93"],
+          "representation": "retained scalar-add libNVVM LTOIR linked to an sm_75 cubin",
+          "stage": "device_link",
+          "mechanism": "inline_ptx",
+          "outcome": "succeeded",
+          "artifact_kind": "cubin",
+          "detail": "nvJitLink 13.3 linked the LTOIR with -arch=sm_75 -lto into a 3,880-byte cubin with SHA-256 0149d0b7648ca8d06c52d7e664e77c5b004db9c768d57d89502d5e880684dc20 that exports scalar_add_inline; with -ptx it emits PTX byte-identical to the direct libNVVM PTX. The CUDA 13.3.1 cuobjdump SASS of this cubin and the ptxas cubin is identical.",
+          "tool_path": "/usr/local/cuda-13.3/targets/x86_64-linux/lib/libnvJitLink.so.13.3.33",
+          "tool_version": "nvJitLinkVersion 13.3; CUDA 13.3 V13.3.33",
+          "tool_sha256": "3ba1e744347cd68617b862eccfd98b125482e882b7a6319f42abc9a768513db8"
+        }
+      ]
+    }
+  ],
+  "matrices": [
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_arithmetic_compute75_ptx93"],
+      "template": {
+        "id": "mul_${rounding}_f64",
+        "source_record": "int_nvvm_mul_${rounding}_d",
+        "llvm_symbol": "llvm.nvvm.mul.${rounding}.d",
+        "expected_ptx": {
+          "mnemonic": "mul",
+          "modifiers": ["${rounding}", "f64"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f64", "f64"], "llvm_results": ["f64"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_arithmetic_compute75_ptx93"],
+      "template": {
+        "id": "div_${rounding}_f64",
+        "source_record": "int_nvvm_div_${rounding}_d",
+        "llvm_symbol": "llvm.nvvm.div.${rounding}.d",
+        "expected_ptx": {
+          "mnemonic": "div",
+          "modifiers": ["${rounding}", "f64"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f64", "f64"], "llvm_results": ["f64"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_arithmetic_compute75_ptx93"],
+      "template": {
+        "id": "fma_${rounding}_f64",
+        "source_record": "int_nvvm_fma_${rounding}_d",
+        "llvm_symbol": "llvm.nvvm.fma.${rounding}.d",
+        "expected_ptx": {
+          "mnemonic": "fma",
+          "modifiers": ["${rounding}", "f64"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f64", "f64", "f64"], "llvm_results": ["f64"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_arithmetic_compute75_ptx93"],
+      "template": {
+        "id": "mul_${rounding}_f32",
+        "source_record": "int_nvvm_mul_${rounding}_f",
+        "llvm_symbol": "llvm.nvvm.mul.${rounding}.f",
+        "expected_ptx": {
+          "mnemonic": "mul",
+          "modifiers": ["${rounding}", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32"], "llvm_results": ["f32"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_arithmetic_compute75_ptx93"],
+      "template": {
+        "id": "mul_${rounding}_ftz_f32",
+        "source_record": "int_nvvm_mul_${rounding}_ftz_f",
+        "llvm_symbol": "llvm.nvvm.mul.${rounding}.ftz.f",
+        "expected_ptx": {
+          "mnemonic": "mul",
+          "modifiers": ["${rounding}", "ftz", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32"], "llvm_results": ["f32"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_arithmetic_compute75_ptx93"],
+      "template": {
+        "id": "div_${rounding}_f32",
+        "source_record": "int_nvvm_div_${rounding}_f",
+        "llvm_symbol": "llvm.nvvm.div.${rounding}.f",
+        "expected_ptx": {
+          "mnemonic": "div",
+          "modifiers": ["${rounding}", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32"], "llvm_results": ["f32"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_arithmetic_compute75_ptx93"],
+      "template": {
+        "id": "div_${rounding}_ftz_f32",
+        "source_record": "int_nvvm_div_${rounding}_ftz_f",
+        "llvm_symbol": "llvm.nvvm.div.${rounding}.ftz.f",
+        "expected_ptx": {
+          "mnemonic": "div",
+          "modifiers": ["${rounding}", "ftz", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32"], "llvm_results": ["f32"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_arithmetic_compute75_ptx93"],
+      "template": {
+        "id": "fma_${rounding}_f32",
+        "source_record": "int_nvvm_fma_${rounding}_f",
+        "llvm_symbol": "llvm.nvvm.fma.${rounding}.f",
+        "expected_ptx": {
+          "mnemonic": "fma",
+          "modifiers": ["${rounding}", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32", "f32"], "llvm_results": ["f32"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_arithmetic_compute75_ptx93"],
+      "template": {
+        "id": "fma_${rounding}_ftz_f32",
+        "source_record": "int_nvvm_fma_${rounding}_ftz_f",
+        "llvm_symbol": "llvm.nvvm.fma.${rounding}.ftz.f",
+        "expected_ptx": {
+          "mnemonic": "fma",
+          "modifiers": ["${rounding}", "ftz", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32", "f32"], "llvm_results": ["f32"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_arithmetic_compute75_ptx93"],
+      "template": {
+        "id": "fma_${rounding}_sat_f32",
+        "source_record": "int_nvvm_fma_${rounding}_sat_f",
+        "llvm_symbol": "llvm.nvvm.fma.${rounding}.sat.f",
+        "expected_ptx": {
+          "mnemonic": "fma",
+          "modifiers": ["${rounding}", "sat", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32", "f32"], "llvm_results": ["f32"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_arithmetic_compute75_ptx93"],
+      "template": {
+        "id": "fma_${rounding}_ftz_sat_f32",
+        "source_record": "int_nvvm_fma_${rounding}_ftz_sat_f",
+        "llvm_symbol": "llvm.nvvm.fma.${rounding}.ftz.sat.f",
+        "expected_ptx": {
+          "mnemonic": "fma",
+          "modifiers": ["${rounding}", "ftz", "sat", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32", "f32"], "llvm_results": ["f32"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_add_compute75_ptx93"],
+      "template": {
+        "id": "add_${rounding}_f64",
+        "source_record": "int_nvvm_add_${rounding}_d",
+        "llvm_symbol": "llvm.nvvm.add.${rounding}.d",
+        "expected_ptx": {
+          "mnemonic": "add",
+          "modifiers": ["${rounding}", "f64"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f64", "f64"], "llvm_results": ["f64"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_add_compute75_ptx93"],
+      "template": {
+        "id": "add_${rounding}_f32",
+        "source_record": "int_nvvm_add_${rounding}_f",
+        "llvm_symbol": "llvm.nvvm.add.${rounding}.f",
+        "expected_ptx": {
+          "mnemonic": "add",
+          "modifiers": ["${rounding}", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32"], "llvm_results": ["f32"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_add_compute75_ptx93"],
+      "template": {
+        "id": "add_${rounding}_ftz_f32",
+        "source_record": "int_nvvm_add_${rounding}_ftz_f",
+        "llvm_symbol": "llvm.nvvm.add.${rounding}.ftz.f",
+        "expected_ptx": {
+          "mnemonic": "add",
+          "modifiers": ["${rounding}", "ftz", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32"], "llvm_results": ["f32"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_add_compute75_ptx93"],
+      "template": {
+        "id": "add_${rounding}_sat_f32",
+        "source_record": "int_nvvm_add_${rounding}_sat_f",
+        "llvm_symbol": "llvm.nvvm.add.${rounding}.sat.f",
+        "expected_ptx": {
+          "mnemonic": "add",
+          "modifiers": ["${rounding}", "sat", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32"], "llvm_results": ["f32"]}
+      }
+    },
+    {
+      "axes": [{"name": "rounding", "values": ["rn", "rz", "rm", "rp"]}],
+      "product_count": 4,
+      "fixtures": ["scalar_add_compute75_ptx93"],
+      "template": {
+        "id": "add_${rounding}_ftz_sat_f32",
+        "source_record": "int_nvvm_add_${rounding}_ftz_sat_f",
+        "llvm_symbol": "llvm.nvvm.add.${rounding}.ftz.sat.f",
+        "expected_ptx": {
+          "mnemonic": "add",
+          "modifiers": ["${rounding}", "sat", "ftz", "f32"],
+          "operands": [{"kind": "register"}, {"kind": "register"}, {"kind": "register"}]
+        },
+        "facts": {"llvm_arguments": ["f32", "f32"], "llvm_results": ["f32"]}
+      }
+    }
+  ]
+}
