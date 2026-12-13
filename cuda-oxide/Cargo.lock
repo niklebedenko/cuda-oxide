@@ -374,8 +374,12 @@ dependencies = [
 name = "cuda-artifact-finalizer"
 version = "0.5.0"
 dependencies = [
+ "cuda-core",
+ "libc",
  "libnvvm-sys",
  "nvjitlink-sys",
+ "object",
+ "oxide-artifacts",
  "ptx-parse",
  "serde",
  "serde_json",
