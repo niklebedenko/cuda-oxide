@@ -41,8 +41,8 @@ use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use reserved_oxide_symbols::{
-    DEVICE_CODEGEN_CRATE_ENV, artifact_anchor_symbol, artifact_anchor_symbol_v2,
-    ptx_merge_required_marker,
+    CODEGEN_FINGERPRINT_ENV, DEVICE_CODEGEN_CRATE_ENV, artifact_anchor_symbol,
+    artifact_anchor_symbol_v2, ptx_merge_required_marker,
 };
 use syn::{
     Ident, Item, ItemFn, ItemMod, LitStr, Token, parse_macro_input, parse_quote,
@@ -986,6 +986,13 @@ fn cuda_module_artifact_anchor_statements(
 fn cuda_module_artifact_anchor_references(
     kernels: &[CudaModuleKernel],
 ) -> syn::Result<Vec<TokenStream2>> {
+    // Only the CUDA Oxide backend supplies the linker's artifact anchor.
+    if !proc_macro::is_available()
+        || proc_macro::tracked::env_var(CODEGEN_FINGERPRINT_ENV).is_err()
+    {
+        return Ok(Vec::new());
+    }
+
     let (Ok(package_name), Ok(package_version), Ok(crate_name)) = (
         std::env::var("CARGO_PKG_NAME"),
         std::env::var("CARGO_PKG_VERSION"),

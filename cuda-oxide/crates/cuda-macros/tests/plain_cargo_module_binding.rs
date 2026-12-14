@@ -13,6 +13,7 @@ mod kernels {
 
 #[test]
 fn plain_cargo_from_modules_links_without_an_artifact_anchor() {
-    let loaded = kernels::from_modules(Vec::new()).expect("empty module set is structurally valid");
-    drop(loaded);
+    let result = kernels::from_modules(std::hint::black_box(Vec::new()));
+    let error = cuda_core::DriverError(cuda_core::sys::cudaError_enum_CUDA_ERROR_INVALID_VALUE);
+    assert_eq!(result.err(), Some(error));
 }
