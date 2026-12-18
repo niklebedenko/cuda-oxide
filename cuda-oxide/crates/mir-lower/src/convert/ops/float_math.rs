@@ -50,8 +50,8 @@ pub(crate) trait FloatMathLowering {
         loc: pliron::location::Location,
     ) -> Result<Option<&'static str>>;
 
-    /// Return the fast-math binary operation for `core::intrinsics::f*_fast` variants.
-    fn fast_binop(self) -> Option<FastFloatBinop>;
+    /// Return the binary operation and the LLVM flags permitted by the intrinsic.
+    fn fast_binop(self) -> Option<(FastFloatBinop, FastmathFlags)>;
 }
 
 impl FloatMathLowering for RustFloatMathIntrinsic {
@@ -107,20 +107,25 @@ impl FloatMathLowering for RustFloatMathIntrinsic {
         Ok(self.llvm_symbol(false))
     }
 
-    /// Return the fast-math binary operation for `core::intrinsics::f*_fast` variants.
-    fn fast_binop(self) -> Option<FastFloatBinop> {
+    /// Return the binary operation and the LLVM flags permitted by the intrinsic.
+    fn fast_binop(self) -> Option<(FastFloatBinop, FastmathFlags)> {
         match self {
-            Self::FaddFast => Some(FastFloatBinop::Add),
-            Self::FsubFast => Some(FastFloatBinop::Sub),
-            Self::FmulFast => Some(FastFloatBinop::Mul),
-            Self::FdivFast => Some(FastFloatBinop::Div),
-            Self::FremFast => Some(FastFloatBinop::Rem),
+            Self::FaddFast => Some((FastFloatBinop::Add, FastmathFlags::FAST)),
+            Self::FsubFast => Some((FastFloatBinop::Sub, FastmathFlags::FAST)),
+            Self::FmulFast => Some((FastFloatBinop::Mul, FastmathFlags::FAST)),
+            Self::FdivFast => Some((FastFloatBinop::Div, FastmathFlags::FAST)),
+            Self::FremFast => Some((FastFloatBinop::Rem, FastmathFlags::FAST)),
+            Self::FaddAlgebraic => Some((FastFloatBinop::Add, algebraic_flags())),
+            Self::FsubAlgebraic => Some((FastFloatBinop::Sub, algebraic_flags())),
+            Self::FmulAlgebraic => Some((FastFloatBinop::Mul, algebraic_flags())),
+            Self::FdivAlgebraic => Some((FastFloatBinop::Div, algebraic_flags())),
+            Self::FremAlgebraic => Some((FastFloatBinop::Rem, algebraic_flags())),
             _ => None,
         }
     }
 }
 
-/// Which `llvm.f*` binary op a `core::intrinsics::f*_fast` intrinsic lowers to.
+/// LLVM binary operation for a fast or algebraic intrinsic.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FastFloatBinop {
     /// Floating-point addition (`llvm.fadd`).
@@ -996,32 +1001,40 @@ fn set_empty_fastmath_flags(ctx: &mut Context, op: Ptr<Operation>) {
         .set(key, FastmathFlagsAttr::default());
 }
 
-/// Compute the LLVM fast-math flag set for `core::intrinsics::f*_fast`.
-fn fast_float_intrinsic_flags(ctx: &Context) -> FastmathFlagsAttr {
-    let mut flags = FastmathFlags::FAST;
+/// Mirror rustc's LLVMRustSetAlgebraicMath. Safe algebraic operations allow
+/// reassociation but cannot assume the inputs or result are finite.
+fn algebraic_flags() -> FastmathFlags {
+    FastmathFlags::REASSOC | FastmathFlags::CONTRACT | FastmathFlags::ARCP | FastmathFlags::NSZ
+}
+
+/// The target can forbid contraction even when the intrinsic permits it.
+fn fast_float_intrinsic_flags(ctx: &Context, mut flags: FastmathFlags) -> FastmathFlagsAttr {
     if !crate::context::lowering_options(ctx).allow_fma_contraction {
         flags.remove(FastmathFlags::CONTRACT);
     }
     flags.into()
 }
 
-/// Lower a `core::intrinsics::f*_fast` placeholder call to the matching LLVM float binop.
+/// Lower a fast or algebraic placeholder call to the matching LLVM float binop.
 fn lower_fast_binop(
     ctx: &mut Context,
     rewriter: &mut DialectConversionRewriter,
     op: Ptr<Operation>,
     args: &[Value],
-    binop: FastFloatBinop,
+    (binop, permitted): (FastFloatBinop, FastmathFlags),
     loc: pliron::location::Location,
 ) -> Result<()> {
     let (lhs, rhs) = match args {
         [a, b] => (*a, *b),
         _ => {
-            return pliron::input_err!(loc, "f*_fast intrinsic call must have exactly 2 operands");
+            return pliron::input_err!(
+                loc,
+                "floating-point binary intrinsic call must have exactly 2 operands"
+            );
         }
     };
 
-    let flags = fast_float_intrinsic_flags(ctx);
+    let flags = fast_float_intrinsic_flags(ctx, permitted);
     let llvm_op = match binop {
         FastFloatBinop::Add => {
             llvm::FAddOp::new_with_fast_math_flags(ctx, lhs, rhs, flags).get_operation()
@@ -1186,11 +1199,15 @@ mod tests {
             },
         );
 
-        let flags = fast_float_intrinsic_flags(&ctx).0;
+        let flags = fast_float_intrinsic_flags(&ctx, FastmathFlags::FAST).0;
         assert!(!flags.contains(FastmathFlags::CONTRACT));
         assert!(flags.contains(FastmathFlags::REASSOC));
         assert!(flags.contains(FastmathFlags::NNAN));
         assert!(flags.contains(FastmathFlags::NINF));
+        assert_eq!(
+            fast_float_intrinsic_flags(&ctx, algebraic_flags()).0,
+            FastmathFlags::REASSOC | FastmathFlags::ARCP | FastmathFlags::NSZ
+        );
     }
 
     /// Sample of the Rust float-math placeholder to `RustFloatMathIntrinsic` round-trip mapping.

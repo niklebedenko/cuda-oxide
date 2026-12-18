@@ -487,6 +487,16 @@ pub enum RustFloatMathIntrinsic {
     FdivFast,
     /// Generated math identity for `FremFast`.
     FremFast,
+    /// Generated math identity for `FaddAlgebraic`.
+    FaddAlgebraic,
+    /// Generated math identity for `FsubAlgebraic`.
+    FsubAlgebraic,
+    /// Generated math identity for `FmulAlgebraic`.
+    FmulAlgebraic,
+    /// Generated math identity for `FdivAlgebraic`.
+    FdivAlgebraic,
+    /// Generated math identity for `FremAlgebraic`.
+    FremAlgebraic,
 }
 
 /// Every generated floating-point math intrinsic identity.
@@ -613,6 +623,11 @@ pub const ALL_FLOAT_MATH_INTRINSICS: &[RustFloatMathIntrinsic] = &[
     RustFloatMathIntrinsic::FmulFast,
     RustFloatMathIntrinsic::FdivFast,
     RustFloatMathIntrinsic::FremFast,
+    RustFloatMathIntrinsic::FaddAlgebraic,
+    RustFloatMathIntrinsic::FsubAlgebraic,
+    RustFloatMathIntrinsic::FmulAlgebraic,
+    RustFloatMathIntrinsic::FdivAlgebraic,
+    RustFloatMathIntrinsic::FremAlgebraic,
 ];
 
 /// Whether a math placeholder needs libdevice under the selected backend.
@@ -658,7 +673,7 @@ pub enum RustFloatMathLowering {
     MinMaxNsz { is_max: bool },
     /// Expand IEEE-754-2019 `fmaximum*`/`fminimum*` with signed-zero tie-breaking.
     IeeeMinMax { is_max: bool, propagate_nan: bool },
-    /// Lower `f*_fast` intrinsics to LLVM float binary ops with fast-math flags.
+    /// Lower `f*_fast` and `f*_algebraic` intrinsics to LLVM float binary ops with fast-math flags.
     FastBinop,
 }
 
@@ -1109,6 +1124,11 @@ impl RustFloatMathIntrinsic {
             Self::FmulFast => RustFloatMathLowering::FastBinop,
             Self::FdivFast => RustFloatMathLowering::FastBinop,
             Self::FremFast => RustFloatMathLowering::FastBinop,
+            Self::FaddAlgebraic => RustFloatMathLowering::FastBinop,
+            Self::FsubAlgebraic => RustFloatMathLowering::FastBinop,
+            Self::FmulAlgebraic => RustFloatMathLowering::FastBinop,
+            Self::FdivAlgebraic => RustFloatMathLowering::FastBinop,
+            Self::FremAlgebraic => RustFloatMathLowering::FastBinop,
         }
     }
 
@@ -1244,6 +1264,21 @@ impl RustFloatMathIntrinsic {
             "core::intrinsics::fmul_fast" | "std::intrinsics::fmul_fast" => Some(Self::FmulFast),
             "core::intrinsics::fdiv_fast" | "std::intrinsics::fdiv_fast" => Some(Self::FdivFast),
             "core::intrinsics::frem_fast" | "std::intrinsics::frem_fast" => Some(Self::FremFast),
+            "core::intrinsics::fadd_algebraic" | "std::intrinsics::fadd_algebraic" => {
+                Some(Self::FaddAlgebraic)
+            }
+            "core::intrinsics::fsub_algebraic" | "std::intrinsics::fsub_algebraic" => {
+                Some(Self::FsubAlgebraic)
+            }
+            "core::intrinsics::fmul_algebraic" | "std::intrinsics::fmul_algebraic" => {
+                Some(Self::FmulAlgebraic)
+            }
+            "core::intrinsics::fdiv_algebraic" | "std::intrinsics::fdiv_algebraic" => {
+                Some(Self::FdivAlgebraic)
+            }
+            "core::intrinsics::frem_algebraic" | "std::intrinsics::frem_algebraic" => {
+                Some(Self::FremAlgebraic)
+            }
             _ => Self::from_libm_path(name),
         }
     }
@@ -1501,6 +1536,11 @@ impl RustFloatMathIntrinsic {
             Self::FmulFast => CALLEE_FMUL_FAST,
             Self::FdivFast => CALLEE_FDIV_FAST,
             Self::FremFast => CALLEE_FREM_FAST,
+            Self::FaddAlgebraic => CALLEE_FADD_ALGEBRAIC,
+            Self::FsubAlgebraic => CALLEE_FSUB_ALGEBRAIC,
+            Self::FmulAlgebraic => CALLEE_FMUL_ALGEBRAIC,
+            Self::FdivAlgebraic => CALLEE_FDIV_ALGEBRAIC,
+            Self::FremAlgebraic => CALLEE_FREM_ALGEBRAIC,
         }
     }
 
@@ -1629,6 +1669,11 @@ impl RustFloatMathIntrinsic {
             CALLEE_FMUL_FAST => Some(Self::FmulFast),
             CALLEE_FDIV_FAST => Some(Self::FdivFast),
             CALLEE_FREM_FAST => Some(Self::FremFast),
+            CALLEE_FADD_ALGEBRAIC => Some(Self::FaddAlgebraic),
+            CALLEE_FSUB_ALGEBRAIC => Some(Self::FsubAlgebraic),
+            CALLEE_FMUL_ALGEBRAIC => Some(Self::FmulAlgebraic),
+            CALLEE_FDIV_ALGEBRAIC => Some(Self::FdivAlgebraic),
+            CALLEE_FREM_ALGEBRAIC => Some(Self::FremAlgebraic),
             _ => None,
         }
     }
@@ -1758,6 +1803,11 @@ impl RustFloatMathIntrinsic {
             Self::FmulFast => 2,
             Self::FdivFast => 2,
             Self::FremFast => 2,
+            Self::FaddAlgebraic => 2,
+            Self::FsubAlgebraic => 2,
+            Self::FmulAlgebraic => 2,
+            Self::FdivAlgebraic => 2,
+            Self::FremAlgebraic => 2,
         }
     }
 
@@ -2019,6 +2069,11 @@ impl RustFloatMathIntrinsic {
             Self::FmulFast => None,
             Self::FdivFast => None,
             Self::FremFast => None,
+            Self::FaddAlgebraic => None,
+            Self::FsubAlgebraic => None,
+            Self::FmulAlgebraic => None,
+            Self::FdivAlgebraic => None,
+            Self::FremAlgebraic => None,
         }
     }
 
@@ -2147,6 +2202,11 @@ impl RustFloatMathIntrinsic {
             Self::FmulFast => MathLink::Never,
             Self::FdivFast => MathLink::Never,
             Self::FremFast => MathLink::Never,
+            Self::FaddAlgebraic => MathLink::Never,
+            Self::FsubAlgebraic => MathLink::Never,
+            Self::FmulAlgebraic => MathLink::Never,
+            Self::FdivAlgebraic => MathLink::Never,
+            Self::FremAlgebraic => MathLink::Never,
         }
     }
 
@@ -2281,6 +2341,11 @@ impl RustFloatMathIntrinsic {
             Self::FmulFast => None,
             Self::FdivFast => None,
             Self::FremFast => None,
+            Self::FaddAlgebraic => None,
+            Self::FsubAlgebraic => None,
+            Self::FmulAlgebraic => None,
+            Self::FdivAlgebraic => None,
+            Self::FremAlgebraic => None,
         }
     }
 
@@ -2415,6 +2480,11 @@ impl RustFloatMathIntrinsic {
             Self::FmulFast => None,
             Self::FdivFast => None,
             Self::FremFast => None,
+            Self::FaddAlgebraic => None,
+            Self::FsubAlgebraic => None,
+            Self::FmulAlgebraic => None,
+            Self::FdivAlgebraic => None,
+            Self::FremAlgebraic => None,
         }
     }
 }

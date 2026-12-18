@@ -82,6 +82,17 @@ pub const CALLEE_FDIV_FAST: &str = placeholder!("fdiv_fast");
 /// Placeholder call used for `core::intrinsics::frem_fast` (generic over float type).
 pub const CALLEE_FREM_FAST: &str = placeholder!("frem_fast");
 
+/// Placeholder for the safe `core::intrinsics::fadd_algebraic` operation.
+pub const CALLEE_FADD_ALGEBRAIC: &str = placeholder!("fadd_algebraic");
+/// Placeholder for the safe `core::intrinsics::fsub_algebraic` operation.
+pub const CALLEE_FSUB_ALGEBRAIC: &str = placeholder!("fsub_algebraic");
+/// Placeholder for the safe `core::intrinsics::fmul_algebraic` operation.
+pub const CALLEE_FMUL_ALGEBRAIC: &str = placeholder!("fmul_algebraic");
+/// Placeholder for the safe `core::intrinsics::fdiv_algebraic` operation.
+pub const CALLEE_FDIV_ALGEBRAIC: &str = placeholder!("fdiv_algebraic");
+/// Placeholder for the safe `core::intrinsics::frem_algebraic` operation.
+pub const CALLEE_FREM_ALGEBRAIC: &str = placeholder!("frem_algebraic");
+
 /// Placeholder call used for `core::intrinsics::select_unpredictable`.
 ///
 /// Backs `core::hint::select_unpredictable`, which libcore reaches
@@ -350,6 +361,11 @@ mod tests {
         CALLEE_FMUL_FAST,
         CALLEE_FDIV_FAST,
         CALLEE_FREM_FAST,
+        CALLEE_FADD_ALGEBRAIC,
+        CALLEE_FSUB_ALGEBRAIC,
+        CALLEE_FMUL_ALGEBRAIC,
+        CALLEE_FDIV_ALGEBRAIC,
+        CALLEE_FREM_ALGEBRAIC,
         CALLEE_SELECT_UNPREDICTABLE,
         "__cuda_oxide_rust_intrinsic_unknown",
         "__nv_sinf",

@@ -16,6 +16,11 @@ pub(super) const FAST: &[(&str, &str, &str)] = &[
     ("FmulFast", "CALLEE_FMUL_FAST", "fmul_fast"),
     ("FdivFast", "CALLEE_FDIV_FAST", "fdiv_fast"),
     ("FremFast", "CALLEE_FREM_FAST", "frem_fast"),
+    ("FaddAlgebraic", "CALLEE_FADD_ALGEBRAIC", "fadd_algebraic"),
+    ("FsubAlgebraic", "CALLEE_FSUB_ALGEBRAIC", "fsub_algebraic"),
+    ("FmulAlgebraic", "CALLEE_FMUL_ALGEBRAIC", "fmul_algebraic"),
+    ("FdivAlgebraic", "CALLEE_FDIV_ALGEBRAIC", "fdiv_algebraic"),
+    ("FremAlgebraic", "CALLEE_FREM_ALGEBRAIC", "frem_algebraic"),
 ];
 
 /// Render the Rust source for `crates/dialect-mir/src/generated/libdevice_math.rs`.
@@ -107,7 +112,7 @@ pub enum RustFloatMathLowering {\n\
     MinMaxNsz { is_max: bool },\n\
     /// Expand IEEE-754-2019 `fmaximum*`/`fminimum*` with signed-zero tie-breaking.\n\
     IeeeMinMax { is_max: bool, propagate_nan: bool },\n\
-    /// Lower `f*_fast` intrinsics to LLVM float binary ops with fast-math flags.\n\
+    /// Lower `f*_fast` and `f*_algebraic` intrinsics to LLVM float binary ops with fast-math flags.\n\
     FastBinop,\n\
 }\n\n\
 impl RustFloatMathIntrinsic {\n",
