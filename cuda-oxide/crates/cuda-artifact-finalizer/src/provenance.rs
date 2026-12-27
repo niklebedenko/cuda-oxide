@@ -221,6 +221,91 @@ pub(crate) fn with_revalidated_tool_identity<T>(
     result
 }
 
+/// Reuse tool digests across compiler processes on the same local filesystem.
+/// Content hashes still identify generated code. Only unchanged Unix file
+/// identities can skip reading the compiler binary again.
+pub fn compiler_file_digest(
+    path: &std::path::Path,
+    cache: Option<&std::path::Path>,
+) -> io::Result<[u8; 32]> {
+    let file = File::open(path)?;
+    let Some((root, id)) =
+        cache.zip(ToolFileIdentity::capture(&file).filter(ToolFileIdentity::has_unix_identity))
+    else {
+        return digest_file_handle(&file);
+    };
+    let dir = root.join("tool-digests-v1");
+    let entry = dir.join(format!(
+        "{:x}",
+        Sha256::digest(path.as_os_str().as_encoded_bytes())
+    ));
+    let stamp = format!("{id:?}");
+    if let Ok(bytes) = fs::read(&entry) {
+        if let Some(digest) = bytes.strip_prefix(stamp.as_bytes())
+            && digest.len() == 64
+            && Sha256::digest(&digest[..32])[..] == digest[32..]
+            && id.matches_file(&file)
+        {
+            return Ok(digest[..32].try_into().unwrap());
+        }
+    }
+
+    let digest = digest_file_handle(&file)?;
+    if id.matches_file(&file) {
+        // A read-only or concurrently reclaimed cache is still a valid build.
+        let save = || -> io::Result<()> {
+            use std::io::Write;
+            fs::create_dir_all(&dir)?;
+            let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
+            temp.write_all(stamp.as_bytes())?;
+            temp.write_all(&digest)?;
+            temp.write_all(&Sha256::digest(digest))?;
+            temp.persist(entry)?;
+            Ok(())
+        };
+        if let Err(error) = save() {
+            eprintln!(
+                "warning: cannot save tool digest for {}: {error}",
+                path.display()
+            );
+        }
+    }
+    Ok(digest)
+}
+
+#[test]
+#[cfg(unix)]
+fn compiler_file_digest_reuses_and_invalidates() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("tool");
+    let read = || compiler_file_digest(&path, Some(dir.path())).unwrap();
+    fs::write(&path, b"aaaa").unwrap();
+    let first = read();
+    let entry = fs::read_dir(dir.path().join("tool-digests-v1"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    use std::os::unix::fs::MetadataExt;
+    let original = fs::metadata(&entry).unwrap().ino();
+    assert_eq!(read(), first);
+    assert_eq!(fs::metadata(&entry).unwrap().ino(), original);
+    let modified = fs::metadata(&path).unwrap().modified().unwrap();
+    let replacement = dir.path().join("replacement");
+    fs::write(&replacement, b"bbbb").unwrap();
+    File::options()
+        .write(true)
+        .open(&replacement)
+        .unwrap()
+        .set_times(fs::FileTimes::new().set_modified(modified))
+        .unwrap();
+    fs::rename(replacement, &path).unwrap();
+    assert_ne!(first, read());
+    fs::write(entry, b"truncated").unwrap();
+    assert_eq!(read(), compiler_file_digest(&path, None).unwrap());
+}
+
 /// Hash a retained CUDA-tool descriptor and reject a concurrent replacement.
 pub(crate) fn digest_file_handle(file: &File) -> io::Result<[u8; 32]> {
     digest_file_handle_with_post_read(file, || {})

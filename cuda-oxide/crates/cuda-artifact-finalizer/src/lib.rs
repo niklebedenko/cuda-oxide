@@ -37,7 +37,8 @@ pub use nvjitlink_sys::NvJitLinkError;
 pub use nvvm::NvvmCompiler;
 pub use options::{DebugPolicy, FinalizationOptions, FinalizerOutput, NamedInput};
 pub use provenance::{
-    MaterializerHandshakeV1, PinnedToolProvenance, ToolFileIdentity, ToolProvenance, recipe_digest,
+    MaterializerHandshakeV1, PinnedToolProvenance, ToolFileIdentity, ToolProvenance,
+    compiler_file_digest, recipe_digest,
 };
 pub use ptx::PtxAssembler;
 pub use validation::is_valid_cubin;
@@ -520,9 +521,9 @@ impl Finalizer {
             .compiler
             .compile_nvvm_ir_to_ptx(module_name, nvvm_ir, options)?;
         let ptx_name = format!("{module_name}.ptx");
-        let cubin = self
-            .linker
-            .link_ptx_to_cubin(NamedInput::new(&ptx_name, &ptx_input), options, &[])?;
+        let cubin =
+            self.linker
+                .link_ptx_to_cubin(NamedInput::new(&ptx_name, &ptx_input), options, &[])?;
         Ok(MaterializedNvvmIr { ptx_input, cubin })
     }
 
@@ -886,7 +887,6 @@ impl Finalizer {
             self.provenance(),
         )
     }
-
 }
 
 struct PreparedPartition {

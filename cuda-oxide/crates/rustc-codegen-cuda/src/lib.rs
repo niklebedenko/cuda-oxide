@@ -1022,6 +1022,44 @@ fn reject_unsupported_codegen_protocol(
     scoped_fingerprint_present && unsupported_root_present
 }
 
+// Rustc writes Cargo dep-info before collecting monomorphizations. A selected
+// consumer can own a kernel entirely through generic calls in dependencies,
+// so tracking environment reads only during macro expansion misses this case.
+fn track_device_codegen_options(sess: &Session, config: &CudaCodegenConfig) {
+    use reserved_oxide_symbols::{
+        CODEGEN_FINGERPRINT_ENV, DEVICE_CODEGEN_CRATE_ENV, SCOPED_OWNERS_ENV, owner_env,
+    };
+    use rustc_span::Symbol;
+
+    let Some(name) = sess.opts.crate_name.as_deref() else {
+        return;
+    };
+    let track = |key: &str| {
+        let value = std::env::var(key).ok();
+        sess.env_depinfo
+            .borrow_mut()
+            .insert((Symbol::intern(key), value.as_deref().map(Symbol::intern)));
+        value
+    };
+    let selected = config.allows_device_codegen_for(name);
+    if track(SCOPED_OWNERS_ENV).as_deref() == Some("1") {
+        let marked = track(&owner_env(name)).is_some();
+        if marked != selected {
+            sess.dcx()
+                .fatal("CUDA codegen owner markers disagree with the crate selection");
+        }
+    } else {
+        // Unfiltered builds and callers without the per-crate handoff.
+        let _ = track(DEVICE_CODEGEN_CRATE_ENV);
+    }
+    if selected {
+        let _ = track(CODEGEN_FINGERPRINT_ENV);
+        // Re-emit cached objects and audit PTX into a new output directory
+        // without changing their semantic cache key.
+        let _ = track("CUDA_OXIDE_PTX_DIR");
+    }
+}
+
 impl CodegenBackend for CudaCodegenBackend {
     fn name(&self) -> &'static str {
         "cuda"
@@ -1031,7 +1069,7 @@ impl CodegenBackend for CudaCodegenBackend {
         // Note: Don't log here - init() is called for ALL crates including dependencies.
         // We log in codegen_crate() only when there are kernels to compile.
 
-        // Initialize the underlying LLVM backend
+        track_device_codegen_options(sess, &self.config);
         self.llvm_backend.init(sess);
     }
 
@@ -1119,7 +1157,9 @@ impl CodegenBackend for CudaCodegenBackend {
             let crate_name = tcx.crate_name(rustc_hir::def_id::LOCAL_CRATE);
             let owner_selected = self.config.allows_device_codegen_for(crate_name.as_str());
             let contains_device_code = kernel_count > 0 || device_fn_count > 0;
-            let root_selectors = self.config.device_codegen_root_selectors(crate_name.as_str());
+            let root_selectors = self
+                .config
+                .device_codegen_root_selectors(crate_name.as_str());
             let root_descriptor_selectors = self
                 .config
                 .device_codegen_root_descriptor_selectors(crate_name.as_str());
@@ -2044,30 +2084,29 @@ fn write_device_artifact_object(
         .filter(|function| function.is_kernel)
         .map(|function| function.export_name.as_str())
         .collect::<Vec<_>>();
-    let (artifact, was_materialized) =
-        match materialize_artifact_for_embedding(
-            materialization_request,
-            &bundle_name,
-            result,
-            &expected_kernels,
-        )? {
-            Some(materialized) => {
-                emit_launch_bounds_spill_warnings(tcx, result, functions, &materialized.resource_usage);
-                materialized_artifact = materialized.artifact;
-                materialized_ptx_audit_path = materialized.ptx_audit_path;
-                (&materialized_artifact, true)
+    let (artifact, was_materialized) = match materialize_artifact_for_embedding(
+        materialization_request,
+        &bundle_name,
+        result,
+        &expected_kernels,
+    )? {
+        Some(materialized) => {
+            emit_launch_bounds_spill_warnings(tcx, result, functions, &materialized.resource_usage);
+            materialized_artifact = materialized.artifact;
+            materialized_ptx_audit_path = materialized.ptx_audit_path;
+            (&materialized_artifact, true)
+        }
+        None => {
+            if result.ptx_bundle_path.is_some() {
+                return Err("partitioned device artifacts require cubin materialization".into());
             }
-            None => {
-                if result.ptx_bundle_path.is_some() {
-                    return Err("partitioned device artifacts require cubin materialization".into());
-                }
-                if result.artifacts.len() != 1 {
-                    return Err("unpartitioned device codegen must produce one artifact".into());
-                }
-                materialized_ptx_audit_path = None;
-                (source_artifact, false)
+            if result.artifacts.len() != 1 {
+                return Err("unpartitioned device codegen must produce one artifact".into());
             }
-        };
+            materialized_ptx_audit_path = None;
+            (source_artifact, false)
+        }
+    };
     if let Some(audit_path) = &materialized_ptx_audit_path
         && !audit_path.is_file()
     {

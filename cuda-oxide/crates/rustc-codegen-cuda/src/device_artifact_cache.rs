@@ -9,7 +9,7 @@
 use fs2::FileExt as _;
 use sha2::{Digest as _, Sha256};
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read as _, Write as _};
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -552,23 +552,11 @@ pub(crate) fn trace(event: &str, key: &str) {
 }
 
 pub(crate) fn file_sha256(path: &Path) -> Result<String, String> {
-    let canonical = path
-        .canonicalize()
-        .map_err(|error| format!("cannot resolve {}: {error}", path.display()))?;
-    let mut file = File::open(&canonical)
-        .map_err(|error| format!("cannot open {}: {error}", canonical.display()))?;
-    let mut hash = Sha256::new();
-    let mut chunk = [0_u8; 64 * 1024];
-    loop {
-        let read = file
-            .read(&mut chunk)
-            .map_err(|error| format!("cannot read {}: {error}", canonical.display()))?;
-        if read == 0 {
-            break;
-        }
-        hash.update(&chunk[..read]);
-    }
-    Ok(digest_hex(hash.finalize().into()))
+    let cache = std::env::var_os(reserved_oxide_symbols::DEVICE_ARTIFACT_CACHE_DIR_ENV);
+    let digest =
+        cuda_artifact_finalizer::compiler_file_digest(path, cache.as_deref().map(Path::new))
+            .map_err(|error| format!("cannot fingerprint {}: {error}", path.display()))?;
+    Ok(digest_hex(digest))
 }
 
 struct ParsedManifest<'a> {

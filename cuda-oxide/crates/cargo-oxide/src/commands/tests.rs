@@ -2670,6 +2670,14 @@ fn passthrough_command_preserves_argv_and_cli_overrides_config_defaults() {
         Some("gpu_kernels,math_gpu")
     );
     assert_eq!(
+        command_env(&cmd, reserved_oxide_symbols::SCOPED_OWNERS_ENV).as_deref(),
+        Some("1")
+    );
+    for name in ["gpu_kernels", "math_gpu"] {
+        let key = reserved_oxide_symbols::owner_env(name);
+        assert_eq!(command_env(&cmd, &key).as_deref(), Some("1"));
+    }
+    assert_eq!(
         command_env(&cmd, "CUDA_OXIDE_TARGET").as_deref(),
         Some("sm_90")
     );
@@ -3119,6 +3127,80 @@ fn architecture_and_output_mode_do_not_change_global_rustflags() {
         command_env(&different_cmd, CODEGEN_FINGERPRINT_ENV),
         "device owners still need a distinct Cargo identity"
     );
+}
+
+#[test]
+fn explicit_owner_filter_scopes_real_macro_dependencies() {
+    // Independent leaves distinguish an option-driven invalidation from a
+    // dependency rebuilt because one of its inputs actually changed.
+    let root = unique_temp_dir("oxide-owner-selection");
+    fs::create_dir_all(&root).unwrap();
+    let macros = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cuda-macros");
+    fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nresolver='3'\nmembers=['owner-a','owner-b']\n",
+    )
+    .unwrap();
+    for owner in ["owner-a", "owner-b"] {
+        let dir = root.join(owner);
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::write(
+            dir.join("Cargo.toml"),
+            format!(
+                "[package]\nname='{owner}'\nversion='0.0.0'\nedition='2024'\n\
+                 [dependencies]\ncuda-macros={{path={macros:?},default-features=false}}\n"
+            ),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("src/lib.rs"),
+            "#[cuda_macros::device] pub fn plus_one(x: u32) -> u32 { x + 1 }\n",
+        )
+        .unwrap();
+    }
+
+    let build = |owners: Option<&str>, fingerprint: &str| {
+        let mut cmd = Command::new(env!("CARGO"));
+        cmd.current_dir(&root)
+            .args([
+                "build",
+                "--workspace",
+                "--offline",
+                "--message-format=json-render-diagnostics",
+            ])
+            .env("CARGO_TARGET_DIR", root.join("target"))
+            .env("RUSTC_BOOTSTRAP", "1")
+            .env(CODEGEN_FINGERPRINT_ENV, fingerprint)
+            .env_remove(reserved_oxide_symbols::DEVICE_CODEGEN_CRATE_ENV);
+        if let Some(owners) = owners {
+            cmd.env(reserved_oxide_symbols::DEVICE_CODEGEN_CRATE_ENV, owners);
+        }
+        let output = cmd.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let artifacts = String::from_utf8(output.stdout).unwrap();
+        let fresh = |name: &str| {
+            artifacts
+                .lines()
+                .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+                .find(|row| row["reason"] == "compiler-artifact" && row["target"]["name"] == name)
+                .and_then(|row| row["fresh"].as_bool())
+                .expect("missing fixture crate")
+        };
+        [fresh("owner_a"), fresh("owner_b")]
+    };
+    assert_eq!(build(Some("owner-a"), "1"), [false, false]);
+    assert_eq!(build(Some("owner-a"), "2"), [false, true]);
+    assert_eq!(build(Some("owner_b"), "2"), [false, false]);
+    assert_eq!(build(Some("owner_b"), "3"), [true, false]);
+    assert_eq!(build(Some("owner-a"), "3"), [false, false]);
+    assert_eq!(build(None, "3"), [false, false]);
+    assert_eq!(build(None, "4"), [false, false]);
+    assert_eq!(build(None, "4"), [true, true]);
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -3649,7 +3731,7 @@ fn passthrough_fingerprint_tracks_output_affecting_settings() {
             &inherited_env,
         )
     );
-    assert_ne!(
+    assert_eq!(
         base_hash,
         passthrough_codegen_fingerprint_with_env(
             &configured_ptx,
@@ -3658,6 +3740,18 @@ fn passthrough_fingerprint_tracks_output_affecting_settings() {
             Some("sm_80"),
             &MaterializationMode::default(),
             &inherited_env,
+        )
+    );
+    let moved = BTreeMap::from([("CUDA_OXIDE_PTX_DIR".to_owned(), b"other-ptx".to_vec())]);
+    assert_eq!(
+        base_hash,
+        passthrough_codegen_fingerprint_with_env(
+            &configured_ptx,
+            &base,
+            None,
+            Some("sm_80"),
+            &MaterializationMode::default(),
+            &moved,
         )
     );
     let materialized = MaterializationMode {

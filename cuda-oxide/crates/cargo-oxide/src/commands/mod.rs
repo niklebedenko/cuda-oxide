@@ -13,6 +13,7 @@ mod artifacts;
 mod build_run;
 mod clean;
 mod codegen_env;
+mod compiler_identity;
 mod context;
 mod doctor;
 mod examples_list;

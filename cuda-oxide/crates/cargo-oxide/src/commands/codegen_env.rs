@@ -615,10 +615,24 @@ pub(super) fn apply_codegen_configuration(
     let backend_digest = backend_artifact_digest(&ctx.backend_so)?;
     let mut global_cfgs = Vec::with_capacity(user_device_cfgs.len() + 1);
     global_cfgs.push(format!("{BACKEND_IDENTITY_CFG}=\"{backend_digest}\""));
+    let cached =
+        compiler_identity::configure(cmd, &ctx.backend_so, &backend_digest, codegen_fingerprint)
+            .unwrap_or_else(|error| {
+                eprintln!("warning: device artifact cache disabled: {error}");
+                cmd.env_remove(reserved_oxide_symbols::DEVICE_ARTIFACT_CACHE_DIR_ENV);
+                None
+            });
+    let mut scoped_fingerprint = codegen_fingerprint;
+    if let Some((compiler, fingerprint)) = &cached {
+        global_cfgs.push(format!(
+            "cuda_oxide_internal_compiler_identity=\"{compiler}\""
+        ));
+        scoped_fingerprint = fingerprint;
+    }
     global_cfgs.extend(user_device_cfgs.iter().cloned());
 
     apply_codegen_rustflags(cmd, ctx, profile, &global_cfgs)?;
-    cmd.env(CODEGEN_FINGERPRINT_ENV, codegen_fingerprint);
+    cmd.env(CODEGEN_FINGERPRINT_ENV, scoped_fingerprint);
     Ok(())
 }
 

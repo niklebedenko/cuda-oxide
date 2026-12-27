@@ -72,6 +72,25 @@ pub(super) fn passthrough_codegen_fingerprint_with_env(
     // These are wrapper-owned semantic values. Normalize away inherited
     // false/stale handshakes before inserting the effective materialization
     // state below, so no-op values do not create distinct Cargo identities.
+    for key in [
+        reserved_oxide_symbols::DEVICE_ARTIFACT_CACHE_DIR_ENV,
+        reserved_oxide_symbols::DEVICE_ARTIFACT_CACHE_TRACE_ENV,
+        reserved_oxide_symbols::BACKEND_PATH_ENV,
+        reserved_oxide_symbols::BACKEND_PROVENANCE_ENV,
+        reserved_oxide_symbols::COMPILER_COMPONENTS_ENV,
+        reserved_oxide_symbols::COMPILER_PROVENANCE_ENV,
+        reserved_oxide_symbols::LLVM_TOOLCHAIN_COMPONENTS_ENV,
+        reserved_oxide_symbols::LLVM_TOOLCHAIN_PROVENANCE_ENV,
+        reserved_oxide_symbols::LLVM_LINK_DISABLED_ENV,
+        "CUDA_OXIDE_LOADED_KERNEL_MANIFEST",
+        // The backend tracks the destination separately in Cargo dep-info.
+        // Moving it requires emission, but leaves device code unchanged.
+        "CUDA_OXIDE_PTX_DIR",
+    ] {
+        effective_env.remove(key);
+    }
+    effective_env.retain(|key, _| !key.starts_with(reserved_oxide_symbols::OWNER_ENV_PREFIX));
+    effective_env.remove(reserved_oxide_symbols::SCOPED_OWNERS_ENV);
     effective_env.remove(CODEGEN_FINGERPRINT_ENV);
     effective_env.remove(MATERIALIZE_ENV);
     effective_env.remove(EXPECTED_PROVENANCE_ENV);
@@ -125,14 +144,14 @@ pub(super) fn passthrough_codegen_fingerprint_with_env(
     finish_codegen_fingerprint(hash)
 }
 
-fn update_codegen_fingerprint_hash(hash: &mut sha2::Sha256, bytes: &[u8]) {
+pub(super) fn update_codegen_fingerprint_hash(hash: &mut sha2::Sha256, bytes: &[u8]) {
     use sha2::Digest as _;
 
     hash.update((bytes.len() as u64).to_le_bytes());
     hash.update(bytes);
 }
 
-fn finish_codegen_fingerprint(hash: sha2::Sha256) -> String {
+pub(super) fn finish_codegen_fingerprint(hash: sha2::Sha256) -> String {
     use sha2::Digest as _;
 
     let digest: [u8; 32] = hash.finalize().into();
@@ -436,7 +455,6 @@ pub(super) fn interop_codegen_fingerprint_with_env(
 
 pub(super) fn backend_artifact_digest(path: &Path) -> Result<String, String> {
     use sha2::{Digest, Sha256};
-    use std::io::Read;
 
     let mut hasher = Sha256::new();
     if path == Path::new("llvm") {
@@ -445,29 +463,9 @@ pub(super) fn backend_artifact_digest(path: &Path) -> Result<String, String> {
         return Ok(digest_hex(&digest));
     }
 
-    let canonical = path
-        .canonicalize()
-        .map_err(|error| format!("could not resolve backend {}: {error}", path.display()))?;
-    let mut file = std::fs::File::open(&canonical).map_err(|error| {
-        format!(
-            "could not open backend {} for fingerprinting: {error}",
-            canonical.display()
-        )
-    })?;
-    let mut hasher = Sha256::new();
-    let mut chunk = [0_u8; 64 * 1024];
-    loop {
-        let read = file.read(&mut chunk).map_err(|error| {
-            format!(
-                "could not read backend {} for fingerprinting: {error}",
-                canonical.display()
-            )
-        })?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&chunk[..read]);
-    }
-    let digest: [u8; 32] = hasher.finalize().into();
+    let cache = std::env::var_os(reserved_oxide_symbols::DEVICE_ARTIFACT_CACHE_DIR_ENV);
+    let digest =
+        cuda_artifact_finalizer::compiler_file_digest(path, cache.as_deref().map(Path::new))
+            .map_err(|error| format!("cannot fingerprint {}: {error}", path.display()))?;
     Ok(digest_hex(&digest))
 }

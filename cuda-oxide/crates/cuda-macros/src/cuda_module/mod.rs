@@ -112,7 +112,9 @@ pub(crate) fn expand_cuda_module_inner(
     reject_reserved_loaded_module_methods(direct_kernels, false)?;
     let module_items = cuda_module_items_with_constant_symbols(&transformed.items, &constants);
 
-    let eager_kernels = direct_kernels.iter().filter(|kernel| !kernel.load_on_demand());
+    let eager_kernels = direct_kernels
+        .iter()
+        .filter(|kernel| !kernel.load_on_demand());
     let function_fields = eager_kernels.clone().map(|kernel| {
         let cfg_attrs = &kernel.cfg_attrs;
         let field = cuda_module_function_field(&kernel.fn_name);
@@ -355,13 +357,15 @@ pub(crate) fn expand_cuda_module_inner(
             }
         }
     };
-    let binding_safety_doc = has_launch_contract.then(|| quote! {
-        ///
-        /// # Safety
-        ///
-        /// Every loaded kernel must have the exact ABI and resource semantics
-        /// declared by this `cuda_module`. A matching symbol name alone is
-        /// insufficient.
+    let binding_safety_doc = has_launch_contract.then(|| {
+        quote! {
+            ///
+            /// # Safety
+            ///
+            /// Every loaded kernel must have the exact ABI and resource semantics
+            /// declared by this `cuda_module`. A matching symbol name alone is
+            /// insufficient.
+        }
     });
     let binding_unsafety = has_launch_contract.then(|| quote!(unsafe));
     let from_module_definition = quote! {
@@ -986,10 +990,7 @@ fn cuda_module_artifact_anchor_statements(
 fn cuda_module_artifact_anchor_references(
     kernels: &[CudaModuleKernel],
 ) -> syn::Result<Vec<TokenStream2>> {
-    // Only the CUDA Oxide backend supplies the linker's artifact anchor.
-    if !proc_macro::is_available()
-        || proc_macro::tracked::env_var(CODEGEN_FINGERPRINT_ENV).is_err()
-    {
+    if !proc_macro::is_available() {
         return Ok(Vec::new());
     }
 
@@ -1014,7 +1015,11 @@ fn cuda_module_artifact_anchor_references(
         return Ok(Vec::new());
     }
 
-    if !kernels.iter().any(|kernel| !kernel.is_generic) {
+    // Stock Cargo supplies no anchor. Read the fingerprint only after
+    // excluding host-only dependencies so device options cannot dirty them.
+    if proc_macro::tracked::env_var(CODEGEN_FINGERPRINT_ENV).is_err()
+        || !kernels.iter().any(|kernel| !kernel.is_generic)
+    {
         return Ok(Vec::new());
     }
 

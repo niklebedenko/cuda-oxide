@@ -330,7 +330,28 @@ pub(super) fn cargo_passthrough_command_with_env(
     if let Some(cargo_target_dir) = opts.cargo_target_dir {
         cmd.env("CARGO_TARGET_DIR", cargo_target_dir);
     }
+    // A generic kernel can be instantiated in a crate with no CUDA macros.
+    // Expose membership per crate so selecting one more owner does not dirty
+    // every unrelated dependency. Clear inherited markers on nested builds.
+    use reserved_oxide_symbols::{OWNER_ENV_PREFIX, SCOPED_OWNERS_ENV, owner_env};
+    let inherited = std::env::vars_os().map(|(key, _)| key);
+    let configured = cmd.get_envs().map(|(key, _)| key.to_owned());
+    let stale: Vec<_> = inherited
+        .chain(configured)
+        .filter(|key| {
+            key.as_encoded_bytes()
+                .starts_with(OWNER_ENV_PREFIX.as_bytes())
+        })
+        .collect();
+    for key in stale {
+        cmd.env_remove(key);
+    }
+    cmd.env_remove(SCOPED_OWNERS_ENV);
     if let Some(owner_filter) = owner_filter {
+        cmd.env(SCOPED_OWNERS_ENV, "1");
+        for name in owner_filter.split(',') {
+            cmd.env(owner_env(name), "1");
+        }
         cmd.env(DEVICE_CODEGEN_CRATE_ENV, owner_filter);
     }
     apply_output_mode(&mut cmd, opts.emit_nvvm_ir, target_arch, &materialization);

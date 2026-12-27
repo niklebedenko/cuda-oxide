@@ -8,7 +8,8 @@
 
 use proc_macro::TokenStream;
 use reserved_oxide_symbols::{
-    CODEGEN_FINGERPRINT_ENV, MATERIALIZE_CUBIN_ENV, MATERIALIZER_PROVENANCE_ENV, RESERVED_ROOT,
+    CODEGEN_FINGERPRINT_ENV, DEVICE_CODEGEN_CRATE_ENV, MATERIALIZE_CUBIN_ENV,
+    MATERIALIZER_PROVENANCE_ENV, RESERVED_ROOT,
 };
 use syn::{FnArg, Ident, ItemFn, Meta, PatType, Type, visit::Visit};
 
@@ -16,6 +17,15 @@ use syn::{FnArg, Ident, ItemFn, Meta, PatType, Type, visit::Visit};
 /// dep-info. Cargo then rebuilds only crates that can own or instantiate device
 /// code when output mode, architecture, policy, or tool provenance changes.
 pub(crate) fn track_codegen_environment() {
+    // Every crate must notice a change to the owner set. Only selected
+    // owners depend on the device options while that set stays fixed.
+    let filter = proc_macro::tracked::env_var(DEVICE_CODEGEN_CRATE_ENV).ok();
+    if let Ok(name) = std::env::var("CARGO_CRATE_NAME")
+        && crate::cuda_module::device_codegen_owner_selection(filter.as_deref(), &name)
+            == Some(false)
+    {
+        return;
+    }
     let _ = proc_macro::tracked::env_var(CODEGEN_FINGERPRINT_ENV);
     let _ = proc_macro::tracked::env_var(MATERIALIZE_CUBIN_ENV);
     let _ = proc_macro::tracked::env_var(MATERIALIZER_PROVENANCE_ENV);

@@ -113,6 +113,17 @@ pub const DEVICE_ARTIFACT_CACHE_TRACE_ENV: &str = "CUDA_OXIDE_DEVICE_ARTIFACT_CA
 /// Optional comma-separated filter selecting crates that may own device code.
 pub const DEVICE_CODEGEN_CRATE_ENV: &str = "CUDA_OXIDE_DEVICE_CODEGEN_CRATE";
 
+/// Set for Cargo commands that export individual owner membership keys.
+pub const SCOPED_OWNERS_ENV: &str = "CUDA_OXIDE_INTERNAL_SCOPED_OWNERS";
+
+/// Cargo tracks whether the current crate is selected, even without a CUDA macro.
+pub const OWNER_ENV_PREFIX: &str = "CUDA_OXIDE_INTERNAL_SELECTED_";
+
+/// Both callers receive Cargo's normalized crate name.
+pub fn owner_env(name: &str) -> String {
+    format!("{OWNER_ENV_PREFIX}{name}")
+}
+
 /// Optional comma-separated, owner-scoped device-root selection.
 ///
 /// Each entry has the form `crate_name=export_name`. The codegen backend
